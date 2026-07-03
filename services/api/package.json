@@ -1,0 +1,16 @@
+{
+  "name": "svtc-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SVTC MVP backend API skeleton without database persistence.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "check": "node --check src/server.js"
+  },
+  "dependencies": {}
+}

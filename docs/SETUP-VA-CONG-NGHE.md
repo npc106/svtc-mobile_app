@@ -27,10 +27,10 @@ mobile-app-svtc/
 - Android app mock bằng Kotlin + Jetpack Compose.
 - Gradle wrapper để build mobile.
 - API contract nháp trong `services/api/openapi.yaml`.
+- Backend runtime skeleton không database trong `services/api`.
 
 Chưa có:
 
-- Backend runtime thật.
 - Trang admin thật.
 - Database schema/migration.
 - Google Login thật.
@@ -183,13 +183,18 @@ Vị trí source code:
 services/api
 ```
 
-Backend chưa triển khai runtime. Hiện mới có:
+Backend hiện có runtime skeleton dùng dữ liệu mock in-memory. Chưa có database, migration hoặc ORM.
+
+File chính:
 
 ```text
 services/api/openapi.yaml
+services/api/package.json
+services/api/src/server.js
+services/api/src/mock-data.js
 ```
 
-File này là API contract nháp cho mobile, gồm các nhóm endpoint:
+`openapi.yaml` là API contract nháp cho mobile, gồm các nhóm endpoint:
 
 - Authentication.
 - Student profile.
@@ -201,7 +206,14 @@ File này là API contract nháp cho mobile, gồm các nhóm endpoint:
 
 ### Công nghệ backend
 
-Chưa chốt triển khai trong source code.
+Runtime hiện tại:
+
+- Ngôn ngữ: JavaScript.
+- Runtime: Node.js LTS 20+.
+- Framework: chưa dùng framework ngoài.
+- HTTP server: module built-in `node:http`.
+- Database: chưa có.
+- Data hiện tại: mock in-memory trong `src/mock-data.js`.
 
 Theo tài liệu yêu cầu, backend có thể dùng:
 
@@ -211,6 +223,29 @@ Theo tài liệu yêu cầu, backend có thể dùng:
 - PostgreSQL sau khi phần database được xác nhận.
 
 Hiện tại chưa tạo database, migration hoặc ORM.
+
+### Cách chạy backend hiện tại
+
+Cần cài Node.js LTS 20+ trước.
+
+```powershell
+cd services/api
+npm.cmd start
+```
+
+Nếu PowerShell chặn `npm.ps1`, dùng `npm.cmd`.
+
+Health check:
+
+```text
+GET http://localhost:4000/health
+```
+
+Các endpoint mock dưới `/api/v1` yêu cầu header:
+
+```text
+Authorization: Bearer mock-access-token
+```
 
 ## 6. Setup admin web
 
@@ -298,8 +333,7 @@ Hiện tại build và lint đã chạy thành công. Lint còn cảnh báo về
 
 Chưa đụng database, task tiếp theo hợp lý là:
 
-1. Tạo backend runtime skeleton không database.
-2. Thêm health check endpoint.
-3. Thêm mock endpoints theo `services/api/openapi.yaml`.
-4. Cho mobile gọi thử API local thay cho `MockStudentRepository`.
-5. Sau khi luồng mock ổn mới tính tới database.
+1. Cài Node.js LTS trên máy dev.
+2. Chạy backend skeleton và kiểm tra `/health`.
+3. Cho mobile gọi thử API local thay cho `MockStudentRepository`.
+4. Sau khi luồng mock ổn mới tính tới database.
