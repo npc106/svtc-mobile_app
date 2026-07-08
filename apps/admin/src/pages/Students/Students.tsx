@@ -60,16 +60,16 @@ export default function Students() {
   return (
     <div style={{ padding: '1rem', fontFamily: 'sans-serif' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, color: '#1D1B20' }}>
-          <Users color="#6750A4" size="{28}"/> Quản Lý Học Viên
-        </h2>
-        
-        {/* Nút bấm tải file Excel được định hình theo phong cách Material 3 */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '10px 24px', background: '#6750A4', color: '#fff', borderRadius: '100px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }}>
-          <Upload size="{16}"/> Tải lên file Excel
-          <input type="file" accept=".xlsx, .xls" onChange={handleExcelImport} style={{ display: 'none' }} />
-        </label>
-      </div>
+  <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, color: '#1D1B20' }}>
+    <Users color="#6750A4" size={28} /> Quản Lý Học Viên
+  </h2>
+  
+  {/* Nút bấm tải file Excel chuẩn kích thước */}
+  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '10px 24px', background: '#6750A4', color: '#fff', borderRadius: '100px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }}>
+    <Upload size={16} /> Tải lên file Excel
+    <input type="file" accept=".xlsx, .xls" onChange={handleExcelImport} style={{ display: 'none' }} />
+  </label>
+</div>
 
       {/* Bảng danh sách hiển thị dữ liệu */}
       <div style={{ background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '1px solid #CAC4D0' }}>
