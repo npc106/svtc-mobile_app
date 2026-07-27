@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Upload, Users } from 'lucide-react';
 import * as XLSX from 'xlsx'; // Import thư viện xử lý Excel
-import { API_CLIENT } from '../../api'; // Import API Client vừa tạo
 
 interface Student {
   id?: string;
@@ -17,7 +16,7 @@ export default function Students() {
     { studentCode: 'SV002', fullName: 'Nguyễn Văn A', className: 'SE-K20' },
   ]);
 
-  const handleExcelImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExcelImport = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -34,7 +33,7 @@ export default function Students() {
       
       // Chuyển đổi dữ liệu từ Sheet thành mảng JSON JSON
       // File Excel mẫu cần có các cột tiêu đề ở hàng đầu tiên: studentCode, fullName, className
-      const rawData: any[] = XLSX.utils.sheet_to_json(ws);
+      const rawData = XLSX.utils.sheet_to_json<Student>(ws);
 
       if (rawData.length > 0) {
         // Cập nhật lên giao diện để Admin thấy ngay lập tức

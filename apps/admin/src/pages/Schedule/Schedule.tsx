@@ -1,4 +1,3 @@
-import React from 'react';
 import { Calendar, BookOpen, Clock } from 'lucide-react';
 
 export default function Schedule() {

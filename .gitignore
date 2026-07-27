@@ -10,6 +10,7 @@ out/
 
 # Android
 .gradle/
+.gradle-build/
 local.properties
 *.apk
 *.aab
@@ -33,4 +34,3 @@ pnpm-debug.log*
 # OS
 .DS_Store
 Thumbs.db
-
