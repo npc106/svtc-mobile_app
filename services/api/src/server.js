@@ -1,9 +1,10 @@
 const http = require("node:http");
 const { URL } = require("node:url");
-const { classes, notifications, sessions, student } = require("./mock-data");
+const { adminStudents, adminUser, classes, notifications, sessions, student } = require("./mock-data");
 
 const PORT = Number(process.env.PORT || 4000);
 const API_PREFIX = "/api/v1";
+const MOCK_ADMIN_TOKEN = "mock-admin-access-token";
 
 function sendJson(res, statusCode, payload) {
   const body = payload === undefined ? "" : JSON.stringify(payload);
@@ -55,6 +56,11 @@ function isAuthenticated(req) {
   return auth.startsWith("Bearer ");
 }
 
+function isAdminAuthenticated(req) {
+  const auth = req.headers.authorization || "";
+  return auth === `Bearer ${MOCK_ADMIN_TOKEN}`;
+}
+
 function requireAuth(req, res) {
   if (isAuthenticated(req)) {
     return true;
@@ -63,6 +69,18 @@ function requireAuth(req, res) {
   sendJson(res, 401, {
     code: "UNAUTHORIZED",
     message: "Missing or invalid bearer token."
+  });
+  return false;
+}
+
+function requireAdminAuth(req, res) {
+  if (isAdminAuthenticated(req)) {
+    return true;
+  }
+
+  sendJson(res, 401, {
+    code: "ADMIN_UNAUTHORIZED",
+    message: "Missing or invalid admin token."
   });
   return false;
 }
@@ -82,6 +100,24 @@ function authResponse() {
     refreshToken: "mock-refresh-token",
     student
   };
+}
+
+function adminAuthResponse() {
+  return {
+    accessToken: MOCK_ADMIN_TOKEN,
+    admin: adminUser
+  };
+}
+
+function adminSessionList() {
+  return sessions.map((session) => ({
+    id: session.id,
+    title: session.title,
+    room: session.room || session.meetingUrl || "Online",
+    instructor: session.instructorName,
+    time: `${session.startAt} - ${session.endAt}`,
+    status: session.status
+  }));
 }
 
 function filterSessions(searchParams) {
@@ -127,6 +163,92 @@ async function handleApi(req, res, url) {
 
   if (pathname === `${API_PREFIX}/auth/logout` && method === "POST") {
     sendNoContent(res);
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/auth/login` && method === "POST") {
+    const body = await readJsonBody(req);
+    if (body.username === "admin" && body.password === "admin123") {
+      sendJson(res, 200, adminAuthResponse());
+      return;
+    }
+
+    sendJson(res, 401, {
+      code: "INVALID_ADMIN_CREDENTIALS",
+      message: "Tên đăng nhập hoặc mật khẩu không đúng."
+    });
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/auth/logout` && method === "POST") {
+    sendNoContent(res);
+    return;
+  }
+
+  if (pathname.startsWith(`${API_PREFIX}/admin`) && !requireAdminAuth(req, res)) {
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/me` && method === "GET") {
+    sendJson(res, 200, adminUser);
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/students` && method === "GET") {
+    sendJson(res, 200, adminStudents);
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/students/import` && method === "POST") {
+    const body = await readJsonBody(req);
+    const incomingStudents = Array.isArray(body.students) ? body.students : [];
+    const imported = incomingStudents.map((item, index) => ({
+      id: item.id || `student-import-${Date.now()}-${index + 1}`,
+      studentCode: item.studentCode || `SV-IMPORT-${index + 1}`,
+      fullName: item.fullName || "Chưa có tên",
+      className: item.className || "Chưa xếp lớp",
+      email: item.email || null,
+      status: item.status || "inactive"
+    }));
+
+    adminStudents.splice(0, adminStudents.length, ...imported);
+    sendJson(res, 200, {
+      imported: imported.length,
+      failed: 0,
+      students: adminStudents
+    });
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/sessions` && method === "GET") {
+    sendJson(res, 200, adminSessionList());
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/notifications` && method === "POST") {
+    const body = await readJsonBody(req);
+    if (!body.title || !body.content) {
+      sendJson(res, 400, {
+        code: "BAD_REQUEST",
+        message: "title and content are required."
+      });
+      return;
+    }
+
+    const notification = {
+      id: `admin-noti-${Date.now()}`,
+      type: "class_announcement",
+      title: body.title,
+      body: body.content,
+      sessionId: null,
+      createdAt: new Date().toISOString(),
+      read: false
+    };
+    notifications.unshift(notification);
+    sendJson(res, 201, {
+      delivered: 1,
+      notification
+    });
     return;
   }
 
