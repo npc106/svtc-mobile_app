@@ -1,51 +1,136 @@
-// Cấu hình URL mặc định hướng tới Mock Server hoặc Backend thật sau này
-const BASE_URL = 'http://localhost:3000/api'; 
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1';
+const ADMIN_TOKEN_KEY = 'svtc_admin_access_token';
+
+export interface AdminUser {
+  id: string;
+  fullName: string;
+  username: string;
+  role: string;
+}
+
+export interface AdminLoginResponse {
+  accessToken: string;
+  admin: AdminUser;
+}
 
 export interface StudentImportRow {
   id?: string;
   studentCode: string;
   fullName: string;
   className: string;
+  email?: string | null;
+  status?: string;
+}
+
+export interface AdminSessionItem {
+  id: string;
+  title: string;
+  room: string;
+  instructor: string;
+  time: string;
+  status: string;
+}
+
+export interface SendNotificationResponse {
+  delivered: number;
+  notification: {
+    id: string;
+    title: string;
+    body: string;
+    createdAt: string;
+  };
+}
+
+interface ApiErrorPayload {
+  message?: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function getStoredAdminToken() {
+  return localStorage.getItem(ADMIN_TOKEN_KEY);
+}
+
+function storeAdminToken(token: string) {
+  localStorage.setItem(ADMIN_TOKEN_KEY, token);
+}
+
+function clearAdminToken() {
+  localStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+async function parseJson<T>(res: Response): Promise<T> {
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  return (await res.json()) as T;
+}
+
+async function request<T>(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  const token = getStoredAdminToken();
+
+  if (!headers.has('Content-Type') && init.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (!res.ok) {
+    const payload = await parseJson<ApiErrorPayload>(res).catch(() => undefined);
+    throw new ApiError(payload?.message ?? 'Không thể kết nối API.', res.status);
+  }
+
+  return parseJson<T>(res);
 }
 
 export const API_CLIENT = {
-  // 1. Phân hệ Xác thực (Authentication)
   login: async (username: string, password: string) => {
-    // Gọi endpoint đăng nhập hệ thống
-    const res = await fetch(`${BASE_URL}/auth/login`, {
+    const response = await request<AdminLoginResponse>('/admin/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
-    return res.json();
+    storeAdminToken(response.accessToken);
+    return response;
   },
 
-  // 2. Phân hệ Lịch học (Sessions / Schedule)
-  getSchedule: async () => {
-    // Lấy danh sách lịch học từ backend về hiển thị
-    const res = await fetch(`${BASE_URL}/sessions`);
-    return res.json();
+  logout: async () => {
+    await request<void>('/admin/auth/logout', { method: 'POST' }).catch(() => undefined);
+    clearAdminToken();
   },
 
-  // 3. Phân hệ Thông báo (Notifications)
-  sendNotification: async (title: string, content: string) => {
-    // Đẩy thông báo hệ thống xuống thiết bị học viên
-    const res = await fetch(`${BASE_URL}/notifications`, {
+  getStoredAdminToken,
+
+  getCurrentAdmin: () => request<AdminUser>('/admin/me'),
+
+  getStudents: () => request<StudentImportRow[]>('/admin/students'),
+
+  uploadStudents: (studentList: StudentImportRow[]) =>
+    request<{ imported: number; failed: number; students: StudentImportRow[] }>('/admin/students/import', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, content }),
-    });
-    return res.json();
-  },
-
-  // 4. Phân hệ Học viên - Upload danh sách từ file Excel
-  uploadStudents: async (studentList: StudentImportRow[]) => {
-    // Gửi mảng dữ liệu học viên đã đọc từ Excel lên lưu vào Database
-    const res = await fetch(`${BASE_URL}/students/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ students: studentList }),
-    });
-    return res.json();
-  }
+    }),
+
+  getSchedule: () => request<AdminSessionItem[]>('/admin/sessions'),
+
+  sendNotification: (title: string, content: string) =>
+    request<SendNotificationResponse>('/admin/notifications', {
+      method: 'POST',
+      body: JSON.stringify({ title, content }),
+    }),
 };

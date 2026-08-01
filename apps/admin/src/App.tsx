@@ -3,6 +3,7 @@ import Login from './pages/Login/Login';
 import Students from './pages/Students/Students';
 import Schedule from './pages/Schedule/Schedule';
 import Notifications from './pages/Notifications/Notifications';
+import { API_CLIENT } from './api';
 
 type ActiveTab = 'dashboard' | 'students' | 'schedule' | 'notifications';
 
@@ -19,8 +20,14 @@ const M3Theme = {
 };
 
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(API_CLIENT.getStoredAdminToken()));
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+
+  const handleLogout = async () => {
+    await API_CLIENT.logout();
+    setIsLoggedIn(false);
+    setActiveTab('dashboard');
+  };
 
   if (!isLoggedIn) {
     return <Login onLoginSuccess={() => setIsLoggedIn(true)} />;
@@ -90,7 +97,7 @@ function App() {
         
         {/* Nút Đăng xuất bo tròn theo M3 Button style */}
         <button 
-          onClick={() => setIsLoggedIn(false)} 
+          onClick={handleLogout} 
           style={{ background: '#BA1A1A', color: '#fff', border: 'none', padding: '10px 24px', borderRadius: '100px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
         >
           Đăng xuất

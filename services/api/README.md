@@ -4,13 +4,15 @@ Backend API for the SVTC MVP system.
 
 ## Current Status
 
-This folder contains a runnable backend skeleton with in-memory mock data. No database, migration, or ORM has been created yet.
+This folder contains a runnable backend skeleton with in-memory mock data. The first PostgreSQL schema and demo seed SQL files are available, but the runtime still reads from mock data until the database integration is implemented.
 
 Files:
 
 - `openapi.yaml`: mobile-facing API contract draft for authentication, profile, dashboard, classes, sessions, devices, and notifications.
 - `src/server.js`: Node.js HTTP server using mock data.
 - `src/mock-data.js`: In-memory sample data for local development.
+- `db/migrations/001_initial_schema.sql`: Initial PostgreSQL schema for MVP core data.
+- `db/seeds/001_demo_data.sql`: Demo seed data for local development.
 
 ## MVP Scope
 
@@ -51,4 +53,24 @@ Mock authenticated endpoints expect any bearer token, for example:
 Authorization: Bearer mock-access-token
 ```
 
-Do not add database migrations or schema files until the database design is confirmed.
+## Database SQL
+
+Start PostgreSQL from the repository root:
+
+```powershell
+docker compose up -d postgres
+```
+
+Apply the initial schema:
+
+```powershell
+docker compose exec -T postgres psql -U svtc -d svtc -f - < services/api/db/migrations/001_initial_schema.sql
+```
+
+Load demo data:
+
+```powershell
+docker compose exec -T postgres psql -U svtc -d svtc -f - < services/api/db/seeds/001_demo_data.sql
+```
+
+The backend does not use these tables yet. Keep using the mock API while the database access layer is being implemented.

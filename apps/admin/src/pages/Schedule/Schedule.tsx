@@ -1,17 +1,41 @@
+import { useEffect, useState } from 'react';
 import { Calendar, BookOpen, Clock } from 'lucide-react';
+import { API_CLIENT, type AdminSessionItem } from '../../api';
 
 export default function Schedule() {
-  // Mock data dựa theo cấu trúc session trong openapi.yaml
-  const sessions = [
-    { id: 1, title: 'Lập trình Android nâng cao', room: 'Phòng Lab 3', instructor: 'Nguyễn Giảng Viên', time: '08:00 - 11:30 | 09/07/2026' },
-    { id: 2, title: 'Kiểm thử phần mềm tự động', room: 'Phòng 402', instructor: 'Trần Giảng Viên', time: '13:30 - 17:00 | 10/07/2026' },
-  ];
+  const [sessions, setSessions] = useState<AdminSessionItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    API_CLIENT.getSchedule()
+      .then((data) => {
+        setSessions(data);
+        setErrorMessage('');
+      })
+      .catch(() => {
+        setErrorMessage('Không tải được lịch học từ backend mock.');
+      })
+      .finally(() => setIsLoading(false));
+  }, []);
 
   return (
     <div style={{ padding: '1rem', fontFamily: 'sans-serif' }}>
       <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
         <Calendar size={28} color="#2c3e50" /> Quản Lý Lịch Học & Buổi Học
       </h2>
+
+      {isLoading && <p style={{ color: '#7f8c8d' }}>Đang tải lịch học...</p>}
+
+      {errorMessage && (
+        <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: '6px', background: '#FCEEEE', color: '#BA1A1A', fontSize: '14px' }}>
+          {errorMessage}
+        </div>
+      )}
+
+      {!isLoading && !errorMessage && sessions.length === 0 && (
+        <p style={{ color: '#7f8c8d' }}>Chưa có buổi học.</p>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem' }}>
         {sessions.map((session) => (
@@ -20,7 +44,7 @@ export default function Schedule() {
             <p style={{ margin: '0 0 0.5rem 0', fontSize: '14px', color: '#7f8c8d', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               <BookOpen size={14} /> Giảng viên: {session.instructor}
             </p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f2f6', fontSize: '13px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f2f6', fontSize: '13px', gap: '1rem' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: '#e67e22', fontWeight: 'bold' }}>
                 <Clock size={14} /> {session.time}
               </span>

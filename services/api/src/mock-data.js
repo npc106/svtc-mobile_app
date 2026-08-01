@@ -117,7 +117,35 @@ const notifications = [
   }
 ];
 
+const adminUser = {
+  id: "admin-001",
+  fullName: "SVTC Admin",
+  username: "admin",
+  role: "operations"
+};
+
+const adminStudents = [
+  {
+    id: "student-001",
+    studentCode: "SV001",
+    fullName: "Lê Mạnh Thịnh",
+    className: "SE-K20",
+    email: "thinh@example.com",
+    status: "active"
+  },
+  {
+    id: "student-002",
+    studentCode: "SV002",
+    fullName: "Nguyễn Văn A",
+    className: "SE-K20",
+    email: "hocvien@example.com",
+    status: "inactive"
+  }
+];
+
 module.exports = {
+  adminStudents,
+  adminUser,
   student,
   classes,
   sessions,
