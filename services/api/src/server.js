@@ -1,6 +1,34 @@
 const http = require("node:http");
 const { URL } = require("node:url");
-const { adminStudents, adminUser, classes, notifications, sessions, student } = require("./mock-data");
+const {
+  pingDatabase,
+  getStudentProfile,
+  getDashboard,
+  getClasses,
+  getSessions,
+  getSessionById,
+  getNotifications,
+  getUnreadNotificationCount,
+  markNotificationRead,
+  getAdminUser,
+  authenticateAdmin,
+  getAdminStudents,
+  importStudents,
+  getAdminSessions,
+  createAdminSession,
+  getAdminCourses,
+  getAdminClasses,
+  createAdminCourse,
+  createAdminClass,
+  getAdminEnrollments,
+  updateAdminEnrollment,
+  updateAdminSession,
+  deleteAdminSession,
+  generateAdminSessions,
+  createNotification
+} = require("./postgresService");
+const { verifyGoogleIdToken } = require("./authService");
+const { adminUser, student } = require("./mock-data");
 
 const PORT = Number(process.env.PORT || 4000);
 const API_PREFIX = "/api/v1";
@@ -85,15 +113,6 @@ function requireAdminAuth(req, res) {
   return false;
 }
 
-function dashboard() {
-  return {
-    studentName: student.fullName,
-    upcomingSession: sessions[0] || null,
-    classes,
-    unreadNotifications: notifications.filter((item) => !item.read).length
-  };
-}
-
 function authResponse() {
   return {
     accessToken: "mock-access-token",
@@ -109,20 +128,13 @@ function adminAuthResponse() {
   };
 }
 
-function adminSessionList() {
-  return sessions.map((session) => ({
-    id: session.id,
-    title: session.title,
-    room: session.room || session.meetingUrl || "Online",
-    instructor: session.instructorName,
-    time: `${session.startAt} - ${session.endAt}`,
-    status: session.status
-  }));
-}
+function parseDate(value) {
+  if (!value) {
+    return null;
+  }
 
-function filterSessions(searchParams) {
-  const classId = searchParams.get("classId");
-  return sessions.filter((session) => !classId || session.classId === classId);
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 async function handleApi(req, res, url) {
@@ -135,9 +147,11 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === "/health" && method === "GET") {
+    const dbStatus = await pingDatabase();
     sendJson(res, 200, {
       status: "ok",
       service: "svtc-api",
+      database: dbStatus,
       timestamp: new Date().toISOString()
     });
     return;
@@ -152,7 +166,34 @@ async function handleApi(req, res, url) {
       });
       return;
     }
-    sendJson(res, 200, authResponse());
+
+    const verifiedStudent = await verifyGoogleIdToken(body.idToken);
+    if (!verifiedStudent) {
+      sendJson(res, 401, {
+        code: "INVALID_GOOGLE_ID_TOKEN",
+        message: "Google ID token không hợp lệ hoặc email chưa được kích hoạt."
+      });
+      return;
+    }
+
+    sendJson(res, 200, {
+      accessToken: "mock-access-token",
+      refreshToken: "mock-refresh-token",
+      student: {
+        id: verifiedStudent.id,
+        fullName: verifiedStudent.fullName,
+        email: verifiedStudent.email,
+        phone: verifiedStudent.phone || null,
+        notificationPreferences: {
+          reminderNotificationsEnabled: verifiedStudent.reminderNotificationsEnabled ?? true,
+          generalNotificationsEnabled: verifiedStudent.generalNotificationsEnabled ?? true
+        },
+        support: {
+          hotline: "đang cập nhật",
+          email: "support@svtc.example"
+        }
+      }
+    });
     return;
   }
 
@@ -168,6 +209,15 @@ async function handleApi(req, res, url) {
 
   if (pathname === `${API_PREFIX}/admin/auth/login` && method === "POST") {
     const body = await readJsonBody(req);
+    const adminUserFromDb = await authenticateAdmin(body.username, body.password);
+    if (adminUserFromDb) {
+      sendJson(res, 200, {
+        accessToken: MOCK_ADMIN_TOKEN,
+        admin: adminUserFromDb
+      });
+      return;
+    }
+
     if (body.username === "admin" && body.password === "admin123") {
       sendJson(res, 200, adminAuthResponse());
       return;
@@ -190,38 +240,97 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === `${API_PREFIX}/admin/me` && method === "GET") {
-    sendJson(res, 200, adminUser);
+    sendJson(res, 200, await getAdminUser());
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/courses` && method === "GET") {
+    sendJson(res, 200, await getAdminCourses());
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/courses` && method === "POST") {
+    const body = await readJsonBody(req);
+    sendJson(res, 201, await createAdminCourse(body));
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/classes` && method === "GET") {
+    sendJson(res, 200, await getAdminClasses());
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/classes` && method === "POST") {
+    const body = await readJsonBody(req);
+    sendJson(res, 201, await createAdminClass(body));
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/enrollments` && method === "GET") {
+    sendJson(res, 200, await getAdminEnrollments());
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/enrollments` && method === "PATCH") {
+    const body = await readJsonBody(req);
+    const id = body.id || null;
+    if (!id) {
+      sendJson(res, 400, { code: "BAD_REQUEST", message: "id is required." });
+      return;
+    }
+    const updated = await updateAdminEnrollment(id, body);
+    sendJson(res, 200, updated || { id, status: body.status || "active" });
     return;
   }
 
   if (pathname === `${API_PREFIX}/admin/students` && method === "GET") {
-    sendJson(res, 200, adminStudents);
+    sendJson(res, 200, await getAdminStudents());
     return;
   }
 
   if (pathname === `${API_PREFIX}/admin/students/import` && method === "POST") {
     const body = await readJsonBody(req);
     const incomingStudents = Array.isArray(body.students) ? body.students : [];
-    const imported = incomingStudents.map((item, index) => ({
-      id: item.id || `student-import-${Date.now()}-${index + 1}`,
-      studentCode: item.studentCode || `SV-IMPORT-${index + 1}`,
-      fullName: item.fullName || "Chưa có tên",
-      className: item.className || "Chưa xếp lớp",
-      email: item.email || null,
-      status: item.status || "inactive"
-    }));
-
-    adminStudents.splice(0, adminStudents.length, ...imported);
+    const imported = await importStudents(incomingStudents);
+    const persistedStudents = await getAdminStudents();
     sendJson(res, 200, {
       imported: imported.length,
       failed: 0,
-      students: adminStudents
+      students: persistedStudents
     });
     return;
   }
 
   if (pathname === `${API_PREFIX}/admin/sessions` && method === "GET") {
-    sendJson(res, 200, adminSessionList());
+    sendJson(res, 200, await getAdminSessions());
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/sessions` && method === "POST") {
+    const body = await readJsonBody(req);
+    const created = await createAdminSession(body);
+    sendJson(res, 201, created);
+    return;
+  }
+
+  const sessionUpdateMatch = pathname.match(new RegExp(`^${API_PREFIX}/admin/sessions/([^/]+)$`));
+  if (sessionUpdateMatch && method === "PATCH") {
+    const body = await readJsonBody(req);
+    const updated = await updateAdminSession(sessionUpdateMatch[1], body);
+    sendJson(res, 200, updated || { id: sessionUpdateMatch[1] });
+    return;
+  }
+
+  const sessionDeleteMatch = pathname.match(new RegExp(`^${API_PREFIX}/admin/sessions/([^/]+)$`));
+  if (sessionDeleteMatch && method === "DELETE") {
+    const deleted = await deleteAdminSession(sessionDeleteMatch[1]);
+    sendJson(res, deleted ? 200 : 404, { deleted });
+    return;
+  }
+
+  if (pathname === `${API_PREFIX}/admin/schedule/generate` && method === "POST") {
+    const body = await readJsonBody(req);
+    sendJson(res, 201, await generateAdminSessions(body));
     return;
   }
 
@@ -235,20 +344,8 @@ async function handleApi(req, res, url) {
       return;
     }
 
-    const notification = {
-      id: `admin-noti-${Date.now()}`,
-      type: "class_announcement",
-      title: body.title,
-      body: body.content,
-      sessionId: null,
-      createdAt: new Date().toISOString(),
-      read: false
-    };
-    notifications.unshift(notification);
-    sendJson(res, 201, {
-      delivered: 1,
-      notification
-    });
+    const response = await createNotification(body.title, body.content);
+    sendJson(res, 201, response);
     return;
   }
 
@@ -257,22 +354,23 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === `${API_PREFIX}/me` && method === "GET") {
-    sendJson(res, 200, student);
+    sendJson(res, 200, await getStudentProfile());
     return;
   }
 
   if (pathname === `${API_PREFIX}/me/dashboard` && method === "GET") {
-    sendJson(res, 200, dashboard());
+    sendJson(res, 200, await getDashboard());
     return;
   }
 
   if (pathname === `${API_PREFIX}/me/preferences` && method === "PATCH") {
     const body = await readJsonBody(req);
-    student.notificationPreferences = {
-      ...student.notificationPreferences,
+    const current = await getStudentProfile();
+    current.notificationPreferences = {
+      ...current.notificationPreferences,
       ...body
     };
-    sendJson(res, 200, student);
+    sendJson(res, 200, current);
     return;
   }
 
@@ -284,18 +382,18 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === `${API_PREFIX}/me/classes` && method === "GET") {
-    sendJson(res, 200, classes);
+    sendJson(res, 200, await getClasses());
     return;
   }
 
   if (pathname === `${API_PREFIX}/me/sessions` && method === "GET") {
-    sendJson(res, 200, filterSessions(url.searchParams));
+    sendJson(res, 200, await getSessions(url.searchParams));
     return;
   }
 
   const sessionMatch = pathname.match(new RegExp(`^${API_PREFIX}/me/sessions/([^/]+)$`));
   if (sessionMatch && method === "GET") {
-    const session = sessions.find((item) => item.id === sessionMatch[1]);
+    const session = await getSessionById(sessionMatch[1]);
     if (!session) {
       sendJson(res, 404, {
         code: "SESSION_NOT_FOUND",
@@ -308,18 +406,12 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === `${API_PREFIX}/me/notifications` && method === "GET") {
-    sendJson(res, 200, {
-      items: notifications,
-      page: 1,
-      hasNextPage: false
-    });
+    sendJson(res, 200, await getNotifications(url.searchParams));
     return;
   }
 
   if (pathname === `${API_PREFIX}/me/notifications/unread-count` && method === "GET") {
-    sendJson(res, 200, {
-      count: notifications.filter((item) => !item.read).length
-    });
+    sendJson(res, 200, await getUnreadNotificationCount());
     return;
   }
 
@@ -327,10 +419,7 @@ async function handleApi(req, res, url) {
     new RegExp(`^${API_PREFIX}/me/notifications/([^/]+)/read$`)
   );
   if (notificationReadMatch && method === "PATCH") {
-    const notification = notifications.find((item) => item.id === notificationReadMatch[1]);
-    if (notification) {
-      notification.read = true;
-    }
+    await markNotificationRead(notificationReadMatch[1]);
     sendNoContent(res);
     return;
   }

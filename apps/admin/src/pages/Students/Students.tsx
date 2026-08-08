@@ -7,11 +7,7 @@ import type { StudentImportRow } from "../../api";
 type Student = StudentImportRow;
 
 export default function Students() {
-  // Danh sách hiển thị ban đầu (Mock data)
-  const [students, setStudents] = useState<Student[]>([
-    { studentCode: "SV001", fullName: "Lê Mạnh Thịnh", className: "SE-K20" },
-    { studentCode: "SV002", fullName: "Nguyễn Văn A", className: "SE-K20" },
-  ]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -19,10 +15,10 @@ export default function Students() {
     API_CLIENT.getStudents()
       .then((data) => {
         setStudents(data);
-        setStatusMessage(`Đã tải ${data.length} học viên từ backend mock.`);
+        setStatusMessage(`Đã tải ${data.length} học viên từ backend.`);
       })
       .catch(() => {
-        setErrorMessage("Không tải được danh sách học viên từ backend mock.");
+        setErrorMessage("Không tải được danh sách học viên từ backend.");
       });
   }, []);
 
@@ -55,12 +51,12 @@ export default function Students() {
           const result = await API_CLIENT.uploadStudents(rawData);
           setStudents(result.students);
           setStatusMessage(
-            `Đã đồng bộ ${result.imported} học viên lên backend mock.`,
+            `Đã đồng bộ ${result.imported} học viên lên backend.`,
           );
           setErrorMessage("");
         } catch (error) {
           setErrorMessage(
-            "Không thể đồng bộ danh sách học viên lên backend mock.",
+            "Không thể đồng bộ danh sách học viên lên backend.",
           );
           console.error("Lỗi kết nối API Client:", error);
         }

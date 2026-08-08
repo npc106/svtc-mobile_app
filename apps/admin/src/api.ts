@@ -31,6 +31,33 @@ export interface AdminSessionItem {
   status: string;
 }
 
+export interface AdminCourseItem {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  durationWeeks: number;
+  status: string;
+}
+
+export interface AdminClassItem {
+  id: string;
+  code: string;
+  name: string;
+  instructor: string;
+  courseName: string;
+  status: string;
+}
+
+export interface AdminEnrollmentItem {
+  id: string;
+  studentCode: string;
+  studentName: string;
+  classCode: string;
+  className: string;
+  status: string;
+}
+
 export interface SendNotificationResponse {
   delivered: number;
   notification: {
@@ -120,6 +147,30 @@ export const API_CLIENT = {
 
   getStudents: () => request<StudentImportRow[]>('/admin/students'),
 
+  getCourses: () => request<AdminCourseItem[]>('/admin/courses'),
+
+  createCourse: (payload: Record<string, unknown>) =>
+    request<AdminCourseItem>('/admin/courses', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getClasses: () => request<AdminClassItem[]>('/admin/classes'),
+
+  createClass: (payload: Record<string, unknown>) =>
+    request<AdminClassItem>('/admin/classes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getEnrollments: () => request<AdminEnrollmentItem[]>('/admin/enrollments'),
+
+  updateEnrollment: (id: string, status: string) =>
+    request<{ id: string; status: string }>('/admin/enrollments', {
+      method: 'PATCH',
+      body: JSON.stringify({ id, status }),
+    }),
+
   uploadStudents: (studentList: StudentImportRow[]) =>
     request<{ imported: number; failed: number; students: StudentImportRow[] }>('/admin/students/import', {
       method: 'POST',
@@ -127,6 +178,27 @@ export const API_CLIENT = {
     }),
 
   getSchedule: () => request<AdminSessionItem[]>('/admin/sessions'),
+
+  createSession: (payload: Record<string, unknown>) =>
+    request<AdminSessionItem>('/admin/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateSession: (id: string, payload: Record<string, unknown>) =>
+    request<AdminSessionItem>(`/admin/sessions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSession: (id: string) =>
+    request<{ deleted: boolean }>(`/admin/sessions/${id}`, { method: 'DELETE' }),
+
+  generateSchedule: (payload: Record<string, unknown>) =>
+    request<AdminSessionItem[]>('/admin/schedule/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   sendNotification: (title: string, content: string) =>
     request<SendNotificationResponse>('/admin/notifications', {

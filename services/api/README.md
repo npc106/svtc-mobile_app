@@ -4,15 +4,38 @@ Backend API for the SVTC MVP system.
 
 ## Current Status
 
-This folder contains a runnable backend skeleton with in-memory mock data. The first PostgreSQL schema and demo seed SQL files are available, but the runtime still reads from mock data until the database integration is implemented.
+The API service now has a PostgreSQL-backed data layer wired into the main server routes. The implementation uses the existing Node.js HTTP server and routes, but resolves student, dashboard, classes, sessions, notifications, admin, and import operations through a PostgreSQL service layer when the database is available.
 
-Files:
+### What changed
 
-- `openapi.yaml`: mobile-facing API contract draft for authentication, profile, dashboard, classes, sessions, devices, and notifications.
-- `src/server.js`: Node.js HTTP server using mock data.
-- `src/mock-data.js`: In-memory sample data for local development.
-- `db/migrations/001_initial_schema.sql`: Initial PostgreSQL schema for MVP core data.
-- `db/seeds/001_demo_data.sql`: Demo seed data for local development.
+- Added a PostgreSQL connection module in [src/db.js](src/db.js).
+- Added a service layer in [src/postgresService.js](src/postgresService.js) to read and write core MVP data from PostgreSQL.
+- Updated [src/server.js](src/server.js) so the main API routes use the database-backed service layer.
+- Added Google ID token verification logic in [src/authService.js](src/authService.js) for student authentication.
+- Updated the admin login path to authenticate against the database-backed admin records.
+- Added admin endpoints for courses, classes, enrollments, session CRUD, and schedule generation.
+- Wired the admin web app to the live backend for student import, course/class management, enrollment approval, session creation, and notification sending.
+- Added basic API tests in [test/server.test.js](test/server.test.js) for session filtering, notification pagination, admin course listing, and admin session creation.
+- Added a npm test script in [package.json](package.json).
+- Added a mobile auth client in [apps/mobile/app/src/main/java/com/svtc/mobile/data/AuthRepository.kt](apps/mobile/app/src/main/java/com/svtc/mobile/data/AuthRepository.kt) so the Android app can sign in through the backend auth endpoint.
+
+### Notes
+
+- The service is designed to work with PostgreSQL when available.
+- If PostgreSQL is not reachable, the API falls back to the existing mock data so the local development flow remains runnable.
+- Docker-based PostgreSQL can be started from the repository root with docker compose up -d postgres.
+
+## Remaining work / Chưa hoàn thành
+
+Các phần vẫn chưa hoàn tất đầy đủ và cần ưu tiên tiếp theo:
+
+- Hoàn thiện tích hợp Google Sign-In SDK thật trên Android thay vì flow auth tạm thời hiện tại.
+- Thay toàn bộ dữ liệu mock trên mobile bằng API thật cho dashboard, sessions, notifications và profile.
+- Hoàn thiện UI admin cho chỉnh sửa session và sinh lịch học từ giao diện thay vì chỉ API.
+- Bổ sung push notification thực tế bằng Firebase/FCM.
+- Cải thiện validation và báo lỗi cho CSV/Excel import.
+- Bảo mật thêm: rate limiting, RBAC, session management và refresh token.
+- Kiểm thử end-to-end và verify luồng PostgreSQL/Docker trên môi trường thật.
 
 ## MVP Scope
 

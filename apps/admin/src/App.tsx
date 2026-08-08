@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import Login from './pages/Login/Login';
 import Students from './pages/Students/Students';
+import Courses from './pages/Courses/Courses';
+import Classes from './pages/Classes/Classes';
+import Enrollments from './pages/Enrollments/Enrollments';
 import Schedule from './pages/Schedule/Schedule';
 import Notifications from './pages/Notifications/Notifications';
 import { API_CLIENT } from './api';
 
-type ActiveTab = 'dashboard' | 'students' | 'schedule' | 'notifications';
+type ActiveTab = 'dashboard' | 'students' | 'courses' | 'classes' | 'enrollments' | 'schedule' | 'notifications';
 
 // Định nghĩa bảng màu Material 3 tương đồng với ứng dụng Android (Kotlin)
 const M3Theme = {
@@ -37,6 +40,12 @@ function App() {
     switch (activeTab) {
       case 'students':
         return <Students />;
+      case 'courses':
+        return <Courses />;
+      case 'classes':
+        return <Classes />;
+      case 'enrollments':
+        return <Enrollments />;
       case 'schedule':
         return <Schedule />;
       case 'notifications':
@@ -67,8 +76,9 @@ function App() {
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {[
               { id: 'dashboard', label: '📊  Tổng quan' },
-              { id: 'students', label: '👥  Quản lý học viên' },
-              { id: 'schedule', label: '📅  Quản lý lịch học' },
+              { id: 'students', label: '👥  Quản lý học viên' },              { id: 'courses', label: '📘  Khóa học' },
+              { id: 'classes', label: '🏫  Lớp học' },
+              { id: 'enrollments', label: '📝  Đăng ký' },              { id: 'schedule', label: '📅  Quản lý lịch học' },
               { id: 'notifications', label: '🔔  Gửi thông báo' }
             ].map((item) => {
               const isActive = activeTab === item.id;
